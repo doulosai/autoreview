@@ -6,8 +6,10 @@
  * 
  * Usage:
  *   1. Start local Vercel dev server:  npm run dev
- *   2. In another terminal:            node scripts/test-webhook.js
+ *   2. In another terminal:            HOSPITABLE_WEBHOOK_SECRET=... node scripts/test-webhook.js
  */
+
+import { createHmac } from 'node:crypto';
 
 const LOCAL_URL = 'http://localhost:3000/api/checkout-webhook';
 
@@ -34,10 +36,14 @@ async function runTest() {
   console.log('Payload:', JSON.stringify(mockPayload, null, 2), '\n');
 
   try {
+    const body = JSON.stringify(mockPayload);
+    const signature = createHmac('sha256', process.env.HOSPITABLE_WEBHOOK_SECRET || '')
+      .update(body)
+      .digest('hex');
     const response = await fetch(LOCAL_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(mockPayload),
+      headers: { 'Content-Type': 'application/json', 'Signature': signature },
+      body,
     });
 
     const result = await response.json();

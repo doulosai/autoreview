@@ -126,7 +126,7 @@ Quo's API endpoint is `https://api.openphone.com/v1/messages`. The API key goes 
 
 **Signature verification failing:**
 - Make sure `HOSPITABLE_WEBHOOK_SECRET` matches exactly what Hospitable shows
-- During testing you can temporarily remove the secret from env vars to skip verification
+- Requests without a valid `Signature` header (HMAC-SHA256 of the raw body) are rejected with 401, including when the secret is not set
 
 ---
 
