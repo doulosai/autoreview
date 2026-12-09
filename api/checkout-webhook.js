@@ -55,13 +55,17 @@ export default async function handler(req, res) {
   console.log(`VRBO checkout detected — guest: ${data.guest?.first_name} ${data.guest?.last_name}`);
 
   // Extract guest info from Hospitable v2 payload shape
+  // Names come from the unauthenticated webhook body and end up in the owner
+  // SMS and the review prompt, so only a short single-line plain name is kept.
+  const firstName = toPlainName(data.guest?.first_name || data.sender?.first_name);
+  const lastName  = toPlainName(data.guest?.last_name  || data.sender?.last_name);
   const guestInfo = {
-    firstName:    data.guest?.first_name  || data.sender?.first_name || 'Guest',
-    lastName:     data.guest?.last_name   || data.sender?.last_name  || '',
-    fullName:     data.guest?.full_name   || data.sender?.full_name  || 
-                  `${data.guest?.first_name || ''} ${data.guest?.last_name || ''}`.trim(),
-    propertyName: data.property?.public_name || data.property?.name || 
-                  data.listing?.name || 'the property',
+    firstName:    firstName || 'Guest',
+    lastName,
+    fullName:     toPlainName(data.guest?.full_name || data.sender?.full_name) ||
+                  toPlainName(`${firstName} ${lastName}`) || 'Guest',
+    propertyName: toPlainName(data.property?.public_name || data.property?.name ||
+                  data.listing?.name) || 'the property',
     checkIn:      data.reservation?.check_in  || data.check_in,
     checkOut:     data.reservation?.check_out || data.check_out,
   };
@@ -103,6 +107,24 @@ export default async function handler(req, res) {
     guestName: guestInfo.fullName,
     property:  guestInfo.propertyName
   });
+}
+
+const NAME_MAX_LENGTH = 80;
+const LINE_BREAK      = /[\n\v\f\r\u0085\u2028\u2029]/;
+const DISALLOWED_CHAR = /[^\p{L}\p{M}\p{N} '’.,&()-]/gu;
+const LINK_LIKE       = /[\p{L}\p{N}]\.[\p{L}\p{N}]{2,}/u;
+
+function toPlainName(value) {
+  if (typeof value !== 'string') return '';
+  const firstLine = value.split(LINE_BREAK)[0];
+  // Strip characters before looking for links, so removed characters cannot
+  // hide a domain that only forms once they are gone.
+  const words = firstLine
+    .replace(/\s+/g, ' ')
+    .replace(DISALLOWED_CHAR, '')
+    .split(/\s+/)
+    .filter(word => word && !LINK_LIKE.test(word));
+  return words.join(' ').slice(0, NAME_MAX_LENGTH).trim();
 }
 
 function buildSMSMessage(guestInfo, reviewDraft, vrboUrl) {
