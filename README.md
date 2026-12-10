@@ -53,6 +53,7 @@ Go to your Vercel project → Settings → Environment Variables and add:
 | `HOSPITABLE_WEBHOOK_SECRET` | (from Hospitable) | See Step 3 |
 | `QUO_API_KEY` | (from Quo workspace settings) | No "Bearer" prefix — passed raw in Authorization header |
 | `QUO_FROM` | `+13035550000` | Your Quo phone number — E.164 format |
+| `QUO_PHONE_NUMBER_ID` | `PN...` | Quo phone number id for `QUO_FROM` (Quo → Settings → Phone numbers, or `GET /v1/phone-numbers`) |
 | `QUO_USER_ID` | (optional) | Only needed if you have multiple workspace members |
 
 ---
