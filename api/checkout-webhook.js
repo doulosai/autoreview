@@ -15,6 +15,8 @@ import { getReservationTranscript } from '../lib/hospitable-client.js';
 import { sendOwnerSMS } from '../lib/sms-sender.js';
 import { authenticateHospitableWebhook } from '../lib/webhook-auth.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -78,8 +80,15 @@ export default async function handler(req, res) {
   };
 
   // Fetch guest conversation for personalization
+  // Only a well-formed Hospitable reservation UUID is looked up, so a forged
+  // payload cannot point the transcript fetch at another path or reservation format.
   const reservationId = data.reservation?.id;
-  const transcript = await getReservationTranscript(reservationId);
+  let transcript = null;
+  if (typeof reservationId === 'string' && UUID_RE.test(reservationId)) {
+    transcript = await getReservationTranscript(reservationId);
+  } else {
+    console.warn('[checkout-webhook] reservation id is not a UUID; skipping transcript fetch');
+  }
   if (transcript) {
     console.log('Fetched conversation transcript for personalization');
   } else {
