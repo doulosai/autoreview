@@ -126,7 +126,7 @@ Quo's API endpoint is `https://api.openphone.com/v1/messages`. The API key goes 
 
 **Signature verification failing:**
 - Make sure `HOSPITABLE_WEBHOOK_SECRET` matches exactly what Hospitable shows
-- During testing you can temporarily remove the secret from env vars to skip verification
+- During local testing (`npm run dev`) you can remove the secret from env vars to skip verification; deployed environments reject every webhook while the secret is unset
 
 ---
 
