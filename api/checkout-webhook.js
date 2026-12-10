@@ -10,7 +10,7 @@
  *   event.data.platform — e.g. "homeaway" for VRBO
  */
 
-import { generateReviewDraft } from '../lib/review-generator.js';
+import { assertSafeReview, generateReviewDraft, plainName } from '../lib/review-generator.js';
 import { getReservationTranscript } from '../lib/hospitable-client.js';
 import { sendOwnerSMS } from '../lib/sms-sender.js';
 import { verifyHospitableSignature } from '../lib/webhook-auth.js';
@@ -55,13 +55,16 @@ export default async function handler(req, res) {
   console.log(`VRBO checkout detected — guest: ${data.guest?.first_name} ${data.guest?.last_name}`);
 
   // Extract guest info from Hospitable v2 payload shape
+  const firstName = plainName(data.guest?.first_name) || plainName(data.sender?.first_name) || 'Guest';
+  const lastName  = plainName(data.guest?.last_name)  || plainName(data.sender?.last_name)  || '';
   const guestInfo = {
-    firstName:    data.guest?.first_name  || data.sender?.first_name || 'Guest',
-    lastName:     data.guest?.last_name   || data.sender?.last_name  || '',
-    fullName:     data.guest?.full_name   || data.sender?.full_name  || 
-                  `${data.guest?.first_name || ''} ${data.guest?.last_name || ''}`.trim(),
-    propertyName: data.property?.public_name || data.property?.name || 
-                  data.listing?.name || 'the property',
+    firstName,
+    lastName,
+    fullName:     plainName(data.guest?.full_name) || plainName(data.sender?.full_name) ||
+                  plainName(`${plainName(data.guest?.first_name)} ${plainName(data.guest?.last_name)}`) ||
+                  firstName,
+    propertyName: plainName(data.property?.public_name) || plainName(data.property?.name) ||
+                  plainName(data.listing?.name) || 'the property',
     checkIn:      data.reservation?.check_in  || data.check_in,
     checkOut:     data.reservation?.check_out || data.check_out,
   };
@@ -78,7 +81,7 @@ export default async function handler(req, res) {
   // Generate review draft via Claude
   let reviewDraft;
   try {
-    reviewDraft = await generateReviewDraft(guestInfo, transcript);
+    reviewDraft = assertSafeReview(await generateReviewDraft(guestInfo, transcript));
   } catch (err) {
     console.error('Failed to generate review draft:', err);
     return res.status(500).json({ error: 'Review generation failed' });
