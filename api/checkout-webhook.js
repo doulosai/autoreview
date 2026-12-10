@@ -13,20 +13,28 @@
 import { assertSafeReview, generateReviewDraft, plainName } from '../lib/review-generator.js';
 import { getReservationTranscript } from '../lib/hospitable-client.js';
 import { sendOwnerSMS } from '../lib/sms-sender.js';
-import { verifyHospitableSignature } from '../lib/webhook-auth.js';
+import { authenticateHospitableWebhook } from '../lib/webhook-auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const isValid = verifyHospitableSignature(req);
-  if (!isValid) {
+  const rawBody = await authenticateHospitableWebhook(req);
+  if (!rawBody) {
     console.error('Invalid webhook signature — rejected');
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const event = req.body;
+  // Parse the authenticated bytes, never req.body: a parsed body is not
+  // what the signature covers.
+  let event;
+  try {
+    event = JSON.parse(rawBody.toString('utf8'));
+  } catch {
+    return res.status(400).json({ error: 'Invalid JSON body' });
+  }
+
   const action = event?.action;
   const data   = event?.data;
 
